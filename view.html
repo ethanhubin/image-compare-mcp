@@ -9,19 +9,32 @@
 <body>
 <section id="codex-image-compare" aria-label="图像对比">
   <div class="ic-toolbar">
-    <div class="ic-segment" role="group" aria-label="显示模式">
-      <button type="button" data-mode="split" aria-pressed="true">分割</button>
-      <button type="button" data-mode="a" aria-pressed="false" aria-label="显示 A 图">A</button>
-      <button type="button" data-mode="b" aria-pressed="false" aria-label="显示 B 图">B</button>
-    </div>
-    <span class="ic-rule" aria-hidden="true"></span>
-    <div class="ic-zoom" role="group" aria-label="缩放">
-      <button type="button" data-zoom="out" class="ic-icon" aria-label="缩小">−</button>
-      <output class="ic-percent" aria-live="polite" aria-label="缩放比例">—</output>
-      <button type="button" data-zoom="in" class="ic-icon" aria-label="放大">+</button>
+    <div class="ic-controls">
+      <div class="ic-segment" role="group" aria-label="显示模式">
+        <button type="button" data-mode="split" aria-pressed="true">分割</button>
+        <button type="button" data-mode="a" aria-pressed="false" aria-label="显示 A 图">A</button>
+        <button type="button" data-mode="b" aria-pressed="false" aria-label="显示 B 图">B</button>
+      </div>
       <span class="ic-rule" aria-hidden="true"></span>
-      <button type="button" data-zoom="fit" aria-pressed="true">适应</button>
-      <button type="button" data-zoom="actual" aria-pressed="false">100%</button>
+      <div class="ic-zoom" role="group" aria-label="缩放">
+        <button type="button" data-zoom="out" class="ic-icon" aria-label="缩小">−</button>
+        <output class="ic-percent" aria-live="polite" aria-label="缩放比例">—</output>
+        <button type="button" data-zoom="in" class="ic-icon" aria-label="放大">+</button>
+        <span class="ic-rule" aria-hidden="true"></span>
+        <button type="button" data-zoom="fit" aria-pressed="true">适应</button>
+        <button type="button" data-zoom="actual" aria-pressed="false">100%</button>
+      </div>
+    </div>
+
+    <div class="ic-groups" role="group" aria-label="切换图片组" hidden>
+      <span class="ic-rule" aria-hidden="true"></span>
+      <button type="button" data-step="-1" aria-label="上一组" disabled>
+        <span class="ic-chevron" aria-hidden="true">‹</span><span class="ic-nav-label">上一组</span>
+      </button>
+      <output class="ic-group-count" aria-live="polite" aria-label="当前组和总组数">1 / 1</output>
+      <button type="button" data-step="1" aria-label="下一组" disabled>
+        <span class="ic-nav-label">下一组</span><span class="ic-chevron" aria-hidden="true">›</span>
+      </button>
     </div>
   </div>
 
@@ -61,6 +74,7 @@
   --subtext: #a7acba;
   --accent: #a9a7ff;
   color-scheme: dark;
+  container-type: inline-size;
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -96,18 +110,24 @@
 #codex-image-compare button svg { width: 15px; height: 15px; flex-shrink: 0; }
 #codex-image-compare .ic-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   border-bottom: 1px solid var(--line);
   background: var(--field);
 }
+#codex-image-compare .ic-controls,
+#codex-image-compare .ic-groups:not([hidden]),
 #codex-image-compare .ic-segment,
 #codex-image-compare .ic-zoom { display: flex; gap: 1px; align-items: center; }
 #codex-image-compare [data-mode="a"],
 #codex-image-compare [data-mode="b"],
 #codex-image-compare .ic-icon { min-width: 29px; padding-inline: 0; }
 #codex-image-compare .ic-icon { font-size: 18px; }
-#codex-image-compare .ic-percent { min-width: 39px; text-align: center; font-variant-numeric: tabular-nums; }
+#codex-image-compare .ic-percent,
+#codex-image-compare .ic-group-count { min-width: 39px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#codex-image-compare .ic-groups button { min-width: 29px; }
+#codex-image-compare .ic-chevron { font-size: 18px; line-height: 1; }
 #codex-image-compare .ic-rule { flex: none; height: 15px; width: 1px; margin-inline: 2px; background: var(--line); }
 #codex-image-compare .ic-view {
   position: relative;
@@ -190,6 +210,19 @@
   pointer-events: none;
 }
 #codex-image-compare .ic-error { inset: auto auto 6px 50%; transform: translateX(-50%); color: #ffb5b8; }
+@container (max-width: 490px) {
+  #codex-image-compare .ic-nav-label { display: none; }
+}
+@container (max-width: 440px) {
+  #codex-image-compare .ic-toolbar[data-batch="true"] button { min-width: 24px; padding-inline: 4px; }
+  #codex-image-compare .ic-toolbar[data-batch="true"] .ic-percent { min-width: 33px; }
+  #codex-image-compare .ic-toolbar[data-batch="true"] .ic-rule { margin-inline: 2px; }
+}
+@container (max-width: 365px) {
+  #codex-image-compare .ic-toolbar[data-batch="true"] button { min-width: 22px; padding-inline: 2px; font-size: 12px; }
+  #codex-image-compare .ic-toolbar[data-batch="true"] .ic-icon { font-size: 17px; }
+  #codex-image-compare .ic-toolbar[data-batch="true"] :is(.ic-percent, .ic-group-count) { min-width: 29px; font-size: 12px; }
+}
 @media (max-width: 480px) {
   #codex-image-compare .ic-file-copy { display: grid; gap: 0; }
   #codex-image-compare .ic-thumb { display: none; }
@@ -197,6 +230,7 @@
 @media (pointer: coarse) {
   #codex-image-compare button { min-height: 40px; }
   #codex-image-compare .ic-toolbar button { min-width: 33px; }
+  #codex-image-compare .ic-toolbar[data-batch="true"] button { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 330px) {
   #codex-image-compare .ic-toolbar button { min-width: 27px; padding-inline: 4px; font-size: 12px; }
@@ -214,6 +248,11 @@
   const zoomTools = [...root.querySelectorAll('[data-zoom]')];
   const error = root.querySelector('.ic-error');
   const status = root.querySelector('.ic-status');
+  const toolbar = root.querySelector('.ic-toolbar');
+  const groupControls = root.querySelector('.ic-groups');
+  const groupCount = root.querySelector('.ic-group-count');
+  const previous = root.querySelector('[data-step="-1"]');
+  const next = root.querySelector('[data-step="1"]');
   const sources = ['a', 'b'].map((id) => {
     const button = root.querySelector('[data-pick="' + id + '"]');
     return {
@@ -223,11 +262,19 @@
       thumb: button.querySelector('.ic-thumb'),
       name: button.querySelector('.ic-file-name'),
       size: button.querySelector('small'),
-      width: 0, height: 0, revision: 0
+      width: 0, height: 0, revision: 0, path: null
     };
   });
 
-  const state = { mode: 'split', zoomMode: 'fit', scale: 1, x: 0, y: 0, cut: 0.5 };
+  const newGroup = () => ({
+    paths: { a: null, b: null },
+    files: {},
+    position: { zoomMode: 'fit', scale: 1, x: 0, y: 0, cut: 0.5 }
+  });
+  let groups = [newGroup()];
+  let groupIndex = 0;
+  let state = groups[0].position;
+  let mode = 'split';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   let pointer = null;
   let frame = 0;
@@ -246,40 +293,45 @@
     const { width, height, imageWidth, imageHeight, fit, min } = geometry();
     if (!width || !height) return;
 
-    if (state.zoomMode === 'fit') state.scale = fit;
-    const maxX = Math.max(0, (imageWidth * state.scale - width) / 2);
-    const maxY = Math.max(0, (imageHeight * state.scale - height) / 2);
-    state.x = clamp(state.x, -maxX, maxX);
-    state.y = clamp(state.y, -maxY, maxY);
+    const hasImage = sources.some((source) => source.width > 0);
+    const loading = sources.some((source) => source.loading);
+    const scale = state.zoomMode === 'fit' ? fit : state.scale;
+    const maxX = Math.max(0, (imageWidth * scale - width) / 2);
+    const maxY = Math.max(0, (imageHeight * scale - height) / 2);
+    const x = clamp(state.x, -maxX, maxX);
+    const y = clamp(state.y, -maxY, maxY);
+    // Preserve the saved pan until both sources have settled and the full bounds are known.
+    if (hasImage && !loading) {
+      state.scale = scale;
+      state.x = x;
+      state.y = y;
+    }
 
-    view.dataset.view = state.mode;
+    view.dataset.view = mode;
     view.dataset.pannable = Boolean(maxX || maxY);
     view.dataset.panning = pointer?.kind === 'pan';
     view.style.setProperty('--cut', (state.cut * 100) + '%');
     range.value = Math.round(state.cut * 100);
-    const label = Math.round(state.scale * 100) + '%';
-    const hasImage = sources.some((source) => source.width > 0);
-    const zoomLabel = hasImage ? label : '—';
+    const zoomLabel = hasImage && !loading ? Math.round(scale * 100) + '%' : '—';
     if (percent.value !== zoomLabel) percent.value = zoomLabel;
 
     for (const source of sources) {
-      const w = source.width * state.scale;
-      const h = source.height * state.scale;
+      const w = source.width * scale;
+      const h = source.height * scale;
       source.image.style.width = w + 'px';
       source.image.style.height = h + 'px';
-      source.image.style.left = ((width - w) / 2 + state.x) + 'px';
-      source.image.style.top = ((height - h) / 2 + state.y) + 'px';
+      source.image.style.left = ((width - w) / 2 + x) + 'px';
+      source.image.style.top = ((height - h) / 2 + y) + 'px';
     }
     for (const button of modes) {
-      button.setAttribute('aria-pressed', button.dataset.mode === state.mode);
+      button.setAttribute('aria-pressed', button.dataset.mode === mode);
     }
     for (const button of zoomTools) {
       const action = button.dataset.zoom;
       if (action === 'fit' || action === 'actual') {
         button.setAttribute('aria-pressed', action === state.zoomMode);
       }
-      if (action === 'out') button.disabled = state.scale <= min;
-      if (action === 'in') button.disabled = state.scale >= 8;
+      button.disabled = !hasImage || loading || (action === 'out' && scale <= min) || (action === 'in' && scale >= 8);
     }
   }
 
@@ -288,9 +340,9 @@
   }
 
   function setZoom(next, anchorX = 0, anchorY = 0) {
-    const { min } = geometry();
+    const { fit, min } = geometry();
     const scale = clamp(next, min, 8);
-    const factor = scale / state.scale;
+    const factor = scale / (state.zoomMode === 'fit' ? fit : state.scale);
     state.x = anchorX + (state.x - anchorX) * factor;
     state.y = anchorY + (state.y - anchorY) * factor;
     state.scale = scale;
@@ -307,15 +359,16 @@
 
   for (const button of modes) {
     button.addEventListener('click', () => {
-      state.mode = button.dataset.mode;
+      mode = button.dataset.mode;
       scheduleRender();
     });
   }
   for (const button of zoomTools) {
     button.addEventListener('click', () => {
+      const scale = state.zoomMode === 'fit' ? geometry().fit : state.scale;
       switch (button.dataset.zoom) {
-        case 'out': setZoom(state.scale / 1.25); break;
-        case 'in': setZoom(state.scale * 1.25); break;
+        case 'out': setZoom(scale / 1.25); break;
+        case 'in': setZoom(scale * 1.25); break;
         case 'fit': fit(); break;
         case 'actual':
           setZoom(1);
@@ -337,12 +390,12 @@
   });
 
   view.addEventListener('pointerdown', (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0 || sources.some((source) => source.loading)) return;
     const rect = view.getBoundingClientRect();
     const divider = rect.left + view.clientLeft + view.clientWidth * state.cut;
     const mayPan = view.dataset.pannable === 'true';
     const touchAtDivider = event.pointerType === 'touch' && Math.abs(event.clientX - divider) <= 22;
-    const split = state.mode === 'split' && (!mayPan || touchAtDivider);
+    const split = mode === 'split' && (!mayPan || touchAtDivider);
     if (!split && !mayPan) return;
     pointer = { id: event.pointerId, kind: split ? 'split' : 'pan', x: event.clientX, y: event.clientY };
     view.setPointerCapture(event.pointerId);
@@ -351,7 +404,7 @@
   });
 
   view.addEventListener('pointermove', (event) => {
-    if (!event.isPrimary) return;
+    if (!event.isPrimary || sources.some((source) => source.loading)) return;
     if (event.pointerType === 'mouse' && !event.buttons) endDrag(event);
     if (pointer?.id === event.pointerId && pointer.kind === 'pan') {
       state.x += event.clientX - pointer.x;
@@ -361,7 +414,7 @@
       scheduleRender();
       return;
     }
-    if (state.mode === 'split' && (event.pointerType === 'mouse' || pointer?.id === event.pointerId)) {
+    if (mode === 'split' && (event.pointerType === 'mouse' || pointer?.id === event.pointerId)) {
       setCut(event.clientX);
     }
   });
@@ -379,13 +432,13 @@
   });
 
   view.addEventListener('wheel', (event) => {
-    if (!event.deltaY || !sources.some((source) => source.width > 0)) return;
+    if (!event.deltaY || !sources.some((source) => source.width > 0) || sources.some((source) => source.loading)) return;
 
     const viewRect = view.getBoundingClientRect();
     const x = event.clientX - viewRect.left - view.clientLeft;
     const y = event.clientY - viewRect.top - view.clientTop;
     const rightOfSplit = x >= view.clientWidth * state.cut;
-    const source = sources[state.mode === 'b' || (state.mode === 'split' && rightOfSplit) ? 1 : 0];
+    const source = sources[mode === 'b' || (mode === 'split' && rightOfSplit) ? 1 : 0];
     if (!event.ctrlKey && !event.metaKey) {
       const bounds = source.image.getBoundingClientRect();
       const overImage = source.width > 0 && event.clientX >= bounds.left && event.clientX < bounds.right
@@ -398,7 +451,8 @@
     if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) pixels *= 16;
     if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) pixels *= view.clientHeight;
     const factor = Math.exp(-clamp(pixels, -160, 160) / 350);
-    setZoom(state.scale * factor, x - view.clientWidth / 2, y - view.clientHeight / 2);
+    const scale = state.zoomMode === 'fit' ? geometry().fit : state.scale;
+    setZoom(scale * factor, x - view.clientWidth / 2, y - view.clientHeight / 2);
   }, { passive: false });
 
   function updateStatus() {
@@ -409,11 +463,13 @@
   }
 
   async function applyImage(source, data, filename, revision) {
+    if (revision !== source.revision) return;
     const bitmap = await createImageBitmap(data);
     try {
       if (revision !== source.revision) return;
 
       source.loading = false;
+      source.failure = false;
       source.width = bitmap.width;
       source.height = bitmap.height;
       source.image.width = bitmap.width;
@@ -432,20 +488,26 @@
       source.size.textContent = source.width + ' × ' + source.height;
       source.size.hidden = false;
       updateStatus();
-      fit();
+      updateError();
+      scheduleRender();
     } finally {
       bitmap.close();
     }
+  }
+
+  function updateError() {
+    const failed = sources.filter((item) => item.failure).map((item) => item.id.toUpperCase());
+    error.hidden = failed.length === 0;
+    error.textContent = failed.length ? failed.join('、') + ' 图读取失败。可以点「更换」重新选择图片。' : '';
   }
 
   function showReadError(source, revision) {
     if (revision !== source.revision) return;
     source.loading = false;
     source.failure = true;
-    const failed = sources.filter((item) => item.failure).map((item) => item.id.toUpperCase());
-    error.textContent = failed.join('、') + ' 图读取失败。可以点「更换」重新选择图片。';
-    error.hidden = false;
+    updateError();
     updateStatus();
+    scheduleRender();
   }
 
   for (const source of sources) {
@@ -454,11 +516,10 @@
       const file = source.input.files[0];
       source.input.value = '';
       if (!file) return;
-      const revision = ++source.revision;
-      source.loading = false;
-      source.failure = false;
-      if (!sources.some((item) => item.failure)) error.hidden = true;
-      applyImage(source, file, file.name, revision).catch(() => showReadError(source, revision));
+      const group = groups[groupIndex];
+      group.files[source.id] = file;
+      fit();
+      startSource(source, group);
     });
   }
 
@@ -483,11 +544,12 @@
     });
   }
 
-  async function readChunk(args) {
+  async function readChunk(args, isCurrent) {
     if (connected) {
       try {
         return await requestTool('tools/call', { name: 'read_image_chunk', arguments: args });
       } catch (error) {
+        if (!isCurrent()) return;
         if (typeof window.openai?.callTool !== 'function') throw error;
       }
     }
@@ -500,13 +562,15 @@
   }
 
   async function loadOriginal(source, path, revision) {
+    const isCurrent = () => revision === source.revision;
     const parts = [];
     let offset = 0;
     let image;
     do {
-      if (revision !== source.revision) return;
+      if (!isCurrent()) return;
       const args = image ? { path, offset, revision: image.revision } : { path, offset };
-      const result = toolOutput(await readChunk(args));
+      const result = toolOutput(await readChunk(args, isCurrent));
+      if (!isCurrent()) return;
       if (result?.status !== 'ready' || !result.image || typeof result.bytes !== 'string') throw new Error('Source unavailable');
       image ??= result.image;
       if (result.image.revision !== image.revision || !Number.isSafeInteger(result.nextOffset)) throw new Error('Image changed');
@@ -518,30 +582,123 @@
     await applyImage(source, new Blob(parts, { type: image.type }), image.name, revision);
   }
 
-  function usePaths(paths) {
-    if (!paths || (!connected && typeof window.openai?.callTool !== 'function')) return;
-    for (const source of sources) {
-      const path = paths[source.id];
-      if (source.revision !== 0 || typeof path !== 'string') continue;
-      const revision = ++source.revision;
-      source.loading = true;
-      updateStatus();
-      loadOriginal(source, path, revision).catch(() => showReadError(source, revision));
+  function clearSource(source) {
+    source.revision++;
+    source.loading = false;
+    source.failure = false;
+    source.width = 0;
+    source.height = 0;
+    source.image.width = 0;
+    source.image.height = 0;
+    source.image.hidden = true;
+    source.thumb.hidden = true;
+    source.size.hidden = true;
+    source.name.textContent = source.id.toUpperCase() + ' · 选择图片';
+  }
+
+  function startSource(source, group) {
+    const path = group.paths[source.id];
+    const file = group.files[source.id];
+    source.path = path;
+    if (!path && !file) return;
+
+    const revision = ++source.revision;
+    source.loading = true;
+    source.failure = false;
+    updateError();
+    updateStatus();
+    scheduleRender();
+    const loaded = file ? applyImage(source, file, file.name, revision) : loadOriginal(source, path, revision);
+    loaded.catch(() => showReadError(source, revision));
+  }
+
+  function updateGroupControls() {
+    const batch = groups.length > 1;
+    groupControls.hidden = !batch;
+    toolbar.dataset.batch = batch;
+    previous.disabled = groupIndex === 0;
+    next.disabled = groupIndex === groups.length - 1;
+    const count = (groupIndex + 1) + ' / ' + groups.length;
+    if (groupCount.value !== count) groupCount.value = count;
+  }
+
+  function openGroup(index) {
+    if (pointer) {
+      const id = pointer.id;
+      pointer = null;
+      if (view.hasPointerCapture(id)) view.releasePointerCapture(id);
     }
+    groupIndex = index;
+    const group = groups[index];
+    state = group.position;
+    sources.forEach(clearSource);
+    for (const source of sources) startSource(source, group);
+    updateGroupControls();
+    updateError();
+    updateStatus();
+    scheduleRender();
+  }
+
+  for (const button of [previous, next]) {
+    button.addEventListener('click', (event) => {
+      const index = groupIndex + Number(button.dataset.step);
+      if (index < 0 || index >= groups.length) return;
+      openGroup(index);
+      if (button.disabled && event.detail === 0) (button === next ? previous : next).focus();
+    });
+  }
+
+  function usePairs(pairs) {
+    if (!pairs?.length || (!connected && typeof window.openai?.callTool !== 'function')) return;
+    groups = pairs.map((paths, index) => {
+      const group = groups[index] ?? newGroup();
+      group.paths = {
+        a: typeof paths?.a === 'string' && paths.a ? paths.a : null,
+        b: typeof paths?.b === 'string' && paths.b ? paths.b : null
+      };
+      return group;
+    });
+    if (groupIndex >= groups.length) {
+      openGroup(groups.length - 1);
+      return;
+    }
+
+    const group = groups[groupIndex];
+    for (const source of sources) {
+      const path = group.paths[source.id];
+      if (source.path === path) continue;
+      if (group.files[source.id]) {
+        source.path = path;
+        continue;
+      }
+      clearSource(source);
+      startSource(source, group);
+    }
+    updateGroupControls();
+    updateError();
+    updateStatus();
+    scheduleRender();
   }
 
   function fromArguments(args) {
-    return args && { a: args.image_a_path, b: args.image_b_path };
+    if (!args) return;
+    const pairs = Array.isArray(args.pairs) ? args.pairs : [args];
+    return pairs.map((pair) => ({ a: pair?.image_a_path, b: pair?.image_b_path }));
   }
 
   let toolInput;
   let toolResult;
 
+  function updateInputs() {
+    const available = toolOutput(toolResult);
+    const pairs = Array.isArray(available?.pairs) ? available.pairs.map((pair) => pair?.paths) : null;
+    usePairs(pairs ?? (available?.paths ? [available.paths] : fromArguments(toolInput?.arguments ?? toolInput)));
+  }
+
   function updateFromHost(globals = window.openai) {
     toolInput = globals?.toolInput ?? toolInput;
     toolResult = globals?.toolOutput ?? toolResult;
-    const available = toolOutput(toolResult);
-    usePaths(available?.paths ?? fromArguments(toolInput?.arguments ?? toolInput));
+    updateInputs();
   }
 
   if (window.parent !== window) {
@@ -565,11 +722,10 @@
         else resolve(data.result);
       } else if (data.method === 'ui/notifications/tool-input') {
         toolInput = data.params?.arguments;
-        updateFromHost();
+        updateInputs();
       } else if (data.method === 'ui/notifications/tool-result') {
         toolResult = data.params;
-        updateStatus();
-        updateFromHost();
+        updateInputs();
       } else if ((data.method === 'ui/resource-teardown' || data.method === 'ping') && data.id != null) {
         if (data.method === 'ui/resource-teardown') sizeObserver?.disconnect();
         post({ id: data.id, result: {} });
@@ -580,7 +736,7 @@
       method: 'ui/initialize',
       params: {
         protocolVersion: '2026-01-26',
-        appInfo: { name: '图像对比', version: '0.4.3' },
+        appInfo: { name: '图像对比', version: '0.5.0' },
         appCapabilities: {}
       }
     });

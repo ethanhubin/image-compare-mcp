@@ -22,6 +22,8 @@ for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 
 
   GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$package/$binary" .
   cp README.md README.zh-CN.md LICENSE "$package/"
+  mkdir -p "$package/docs/images"
+  cp docs/images/split-comparison.gif "$package/docs/images/"
   if [[ "$os" == "windows" ]]; then
     asset="$name.zip"
     (cd "$stage" && zip -q -r -X "$asset" "$name")

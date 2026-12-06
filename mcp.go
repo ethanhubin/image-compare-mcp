@@ -6,13 +6,12 @@ import (
 	_ "embed"
 	"encoding/json"
 	"io"
-	"strings"
 	"time"
 )
 
 const compareTool = "compare_images"
 const readTool = "read_image_chunk"
-const viewURI = "ui://image-compare/v7.html"
+const viewURI = "ui://image-compare/v8.html"
 const viewMIME = "text/html;profile=mcp-app"
 
 //go:embed view.html
@@ -55,6 +54,17 @@ type toolResult struct {
 	IsError           bool          `json:"isError,omitempty"`
 }
 
+type imagePair struct {
+	A string `json:"image_a_path"`
+	B string `json:"image_b_path"`
+}
+
+type comparison struct {
+	Sources map[string]string  `json:"sources"`
+	Ready   int                `json:"ready"`
+	Paths   map[string]*string `json:"paths"`
+}
+
 func (s server) trace(fields object) {
 	if s.diagnostics == nil {
 		return
@@ -68,15 +78,24 @@ func (s server) trace(fields object) {
 func toolDescriptors() []object {
 	annotations := object{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
 	imageRef := object{"type": "string", "description": "Absolute local image path, or a DSH sha256: attachment reference when configured."}
+	pairProperties := object{"image_a_path": imageRef, "image_b_path": imageRef}
 	return []object{
 		{
 			"name": compareTool, "title": "图像对比",
-			"description": "Open an interactive A/B image comparison for requests like “对比这两张图”, “A/B 对比”, or before/after comparison. " +
-				"Use the exact two image attachment paths or DSH references, in the order provided unless the user specifies A/B. " +
-				"Reuse the previous pair when the user asks to reopen it. Omit an unavailable reference to let the user choose that image in the viewer.",
+			"description": "Open one interactive A/B comparison card for one or more image pairs, including requests like “对比这两张图” or “批量对比”. " +
+				"For one pair, pass top-level image_a_path and image_b_path. For multiple pairs, call once with an ordered pairs array and omit the top-level paths. " +
+				"Use exact attachment paths or DSH references and follow the user's pairing and ordering instructions. " +
+				"Reuse the previous pair or pairs when asked to reopen the comparison. Omit an unavailable reference to let the user choose that image in the viewer.",
 			"inputSchema": object{
 				"type": "object", "additionalProperties": false,
-				"properties": object{"image_a_path": imageRef, "image_b_path": imageRef},
+				"properties": object{
+					"image_a_path": imageRef, "image_b_path": imageRef,
+					"pairs": object{
+						"type": "array", "minItems": 1,
+						"description": "Ordered image pairs for a single batch comparison card. Each entry has an A and a B reference. Repeat the same reference across pairs to use a shared baseline.",
+						"items":       object{"type": "object", "additionalProperties": false, "properties": pairProperties},
+					},
+				},
 			},
 			"annotations": annotations,
 			"_meta":       object{"ui": object{"resourceUri": viewURI}, "openai/outputTemplate": viewURI},
@@ -168,7 +187,7 @@ func (s server) handle(method string, params json.RawMessage) (any, *rpcError) {
 			return nil, invalidParams
 		}
 		switch p.URI {
-		case viewURI, "ui://image-compare/view.html", "ui://image-compare/v2.html", "ui://image-compare/v3.html", "ui://image-compare/v4.html", "ui://image-compare/v5.html", "ui://image-compare/v6.html":
+		case viewURI, "ui://image-compare/view.html", "ui://image-compare/v2.html", "ui://image-compare/v3.html", "ui://image-compare/v4.html", "ui://image-compare/v5.html", "ui://image-compare/v6.html", "ui://image-compare/v7.html":
 		default:
 			return nil, &rpcError{-32002, "Resource not found"}
 		}
@@ -196,13 +215,19 @@ func (s server) callTool(name string, args json.RawMessage) (any, *rpcError) {
 	switch name {
 	case compareTool:
 		var p struct {
-			A string `json:"image_a_path"`
-			B string `json:"image_b_path"`
+			imagePair
+			Pairs []imagePair `json:"pairs"`
 		}
 		if !decodeParams(args, &p) {
 			return nil, invalidParams
 		}
-		return s.compare(p.A, p.B), nil
+		if p.Pairs != nil {
+			if len(p.Pairs) == 0 || p.A != "" || p.B != "" {
+				return nil, invalidParams
+			}
+			return s.compareBatch(p.Pairs), nil
+		}
+		return s.compare(p.imagePair), nil
 	case readTool:
 		var p struct {
 			Path     string  `json:"path"`
@@ -220,27 +245,48 @@ func (s server) callTool(name string, args json.RawMessage) (any, *rpcError) {
 	}
 }
 
-func (s server) compare(a, b string) toolResult {
-	sources := object{}
-	paths := object{}
-	ready := 0
-	for _, source := range []struct{ slot, path string }{{"a", a}, {"b", b}} {
+func (s server) inspectPair(pair imagePair) comparison {
+	result := comparison{Sources: map[string]string{}, Paths: map[string]*string{}}
+	for _, source := range []struct{ slot, path string }{{"a", pair.A}, {"b", pair.B}} {
 		status := s.images.inspect(source.path)
-		sources[source.slot] = status
-		paths[source.slot] = nil
+		result.Sources[source.slot] = status
+		result.Paths[source.slot] = nil
 		if status == "ready" {
-			ready++
-			paths[source.slot] = source.path
+			result.Ready++
+			result.Paths[source.slot] = &source.path
 		}
 	}
+	return result
+}
 
+func (s server) compare(pair imagePair) toolResult {
+	result := s.inspectPair(pair)
 	message := "图像对比器已创建。可以在页面里补选未带入的图片。"
-	if ready == 2 {
+	if result.Ready == 2 {
 		message = "图像对比器正在加载两张原图。"
 	}
-	s.trace(object{"event": "tools/call", "tool": compareTool, "sources": sources, "ready": ready})
+	s.trace(object{"event": "tools/call", "tool": compareTool, "sources": result.Sources, "ready": result.Ready})
 	return toolResult{
-		Content:           []textContent{{Type: "text", Text: strings.TrimSpace(message)}},
-		StructuredContent: object{"sources": sources, "ready": ready, "paths": paths},
+		Content:           []textContent{{Type: "text", Text: message}},
+		StructuredContent: result,
+	}
+}
+
+func (s server) compareBatch(inputs []imagePair) toolResult {
+	pairs := make([]comparison, len(inputs))
+	ready := 0
+	for i, pair := range inputs {
+		pairs[i] = s.inspectPair(pair)
+		ready += pairs[i].Ready
+	}
+
+	message := "批量图像对比器已创建。切换组时会加载该组原图。"
+	if ready < len(pairs)*2 {
+		message += "可以在页面里补选未带入的图片。"
+	}
+	s.trace(object{"event": "tools/call", "tool": compareTool, "pairs": len(pairs), "ready": ready})
+	return toolResult{
+		Content:           []textContent{{Type: "text", Text: message}},
+		StructuredContent: object{"pairs": pairs},
 	}
 }

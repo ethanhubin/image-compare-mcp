@@ -31,6 +31,14 @@ codex mcp add image_compare -- "$exe"
 
 Open a new local Codex chat, attach two images, and ask “Compare these two images.” The chat needs a host that renders MCP Apps to display the interactive viewer. With only one accessible image, use **更换** (Replace) to select the other image locally.
 
+### Compare multiple pairs
+
+For example, attach six images and ask “Pair these six images in order and compare all three pairs in one card.” You can also ask to use the first image as A and compare it with each of the remaining images as B.
+
+The toolbar shows the current group and total. Use **上一组** (Previous) and **下一组** (Next) to switch. The viewer loads the active group's originals. Returning to a group restores its zoom, pan position, and split position.
+
+MCP clients can call `compare_images` once with an ordered `pairs` array. Each entry uses `image_a_path` and `image_b_path`. The same reference can appear in multiple pairs.
+
 ### Read local files by path
 
 Pasted attachments normally use accessible temporary directories. To compare files in a specific project directory, add `--allow-root` to the launch command. Each argument grants read access under that explicit directory. The flag can be repeated.

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 )
 
-const version = "0.4.3"
+const version = "0.5.0"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {

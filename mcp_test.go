@@ -62,7 +62,12 @@ func TestMCPComparison(t *testing.T) {
 	send(5, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": 0}})
 	send(6, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": chunkBytes}})
 	send(7, "tools/call", object{"name": compareTool, "arguments": object{"image_a_path": a}})
-	send(8, "resources/read", object{"uri": "ui://image-compare/v4.html"})
+	send(8, "resources/read", object{"uri": "ui://image-compare/v7.html"})
+	send(9, "tools/call", object{"name": compareTool, "arguments": object{"pairs": []object{
+		{"image_a_path": a, "image_b_path": b},
+		{"image_a_path": b, "image_b_path": filepath.Join(root, "unavailable.png")},
+		{"image_a_path": a},
+	}}})
 
 	var inbound bytes.Buffer
 	if err := service.serve(&outbound, &inbound); err != nil {
@@ -103,6 +108,11 @@ func TestMCPComparison(t *testing.T) {
 	private := catalog.Tools[1]["_meta"].(object)["ui"].(object)["visibility"].([]any)
 	if visible != viewURI || len(private) != 1 || private[0] != "app" {
 		t.Fatal("wrong UI metadata")
+	}
+	properties := catalog.Tools[0]["inputSchema"].(object)["properties"].(object)
+	pairs := properties["pairs"].(object)
+	if pairs["type"] != "array" {
+		t.Fatal("missing batch input schema")
 	}
 
 	type compareResponse struct {
@@ -154,6 +164,41 @@ func TestMCPComparison(t *testing.T) {
 	read(8, &legacy)
 	if len(legacy.Contents) != 1 || legacy.Contents[0].Text != view.Text {
 		t.Fatal("legacy UI resource differs")
+	}
+	var batch struct {
+		StructuredContent struct {
+			Pairs []comparison
+		}
+	}
+	read(9, &batch)
+	wantA := []string{a, b, a}
+	wantB := []*string{&b, nil, nil}
+	wantReady := []int{2, 1, 1}
+	wantStatusB := []string{"ready", "unreadable", "missing"}
+	if len(batch.StructuredContent.Pairs) != len(wantA) {
+		t.Fatalf("unexpected number of pairs: %+v", batch)
+	}
+	for i, pair := range batch.StructuredContent.Pairs {
+		if pair.Ready != wantReady[i] || pair.Paths["a"] == nil || *pair.Paths["a"] != wantA[i] || pair.Sources["b"] != wantStatusB[i] {
+			t.Fatalf("unexpected pair %d: %+v", i, pair)
+		}
+		path := pair.Paths["b"]
+		if (path == nil) != (wantB[i] == nil) || (path != nil && *path != *wantB[i]) {
+			t.Fatalf("unexpected path for B in pair %d: %v", i, path)
+		}
+	}
+}
+
+func TestRejectInvalidBatchArguments(t *testing.T) {
+	service := server{}
+	for _, args := range []string{
+		`{"pairs":[]}`,
+		`{"pairs":[{"image_a_path":"/one.png"}],"image_b_path":"/two.png"}`,
+		`{"pairs":[{"image_a_path":7}]}`,
+	} {
+		if _, err := service.callTool(compareTool, json.RawMessage(args)); err == nil || err.Code != -32602 {
+			t.Errorf("expected invalid arguments for %s, got %v", args, err)
+		}
 	}
 }
 
