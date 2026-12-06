@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图像对比</title>
+<style>body { margin: 0; }</style>
+</head>
+<body>
+<section id="codex-image-compare" aria-label="图像对比">
+  <div class="ic-toolbar">
+    <div class="ic-segment" role="group" aria-label="显示模式">
+      <button type="button" data-mode="split" aria-pressed="true">分割</button>
+      <button type="button" data-mode="a" aria-pressed="false" aria-label="显示 A 图">A</button>
+      <button type="button" data-mode="b" aria-pressed="false" aria-label="显示 B 图">B</button>
+    </div>
+    <span class="ic-rule" aria-hidden="true"></span>
+    <div class="ic-zoom" role="group" aria-label="缩放">
+      <button type="button" data-zoom="out" class="ic-icon" aria-label="缩小">−</button>
+      <output class="ic-percent" aria-live="polite" aria-label="缩放比例">—</output>
+      <button type="button" data-zoom="in" class="ic-icon" aria-label="放大">+</button>
+      <span class="ic-rule" aria-hidden="true"></span>
+      <button type="button" data-zoom="fit" aria-pressed="true">适应</button>
+      <button type="button" data-zoom="actual" aria-pressed="false">100%</button>
+    </div>
+  </div>
+
+  <div class="ic-view" data-view="split" aria-label="图像对比画布">
+    <div class="ic-layer ic-layer-a"><canvas data-image="a" role="img" aria-label="A 图" hidden></canvas></div>
+    <div class="ic-layer ic-layer-b"><canvas data-image="b" role="img" aria-label="B 图" hidden></canvas></div>
+    <input class="ic-split-range" type="range" min="0" max="100" value="50" aria-label="A 图显示比例">
+    <div class="ic-divider" aria-hidden="true">
+      <span class="ic-grip"></span>
+    </div>
+    <p class="ic-status" aria-live="polite">等待聊天中的图片</p>
+    <p class="ic-error" role="alert" hidden></p>
+  </div>
+
+  <div class="ic-sources">
+    <button type="button" class="ic-file" data-pick="a" aria-label="更换 A 图">
+      <canvas class="ic-thumb" width="80" height="66" aria-hidden="true" hidden></canvas>
+      <span class="ic-file-copy"><span class="ic-file-name">A · 选择图片</span><small hidden></small></span>
+      <span class="ic-replace" aria-hidden="true">更换</span>
+    </button>
+    <button type="button" class="ic-file" data-pick="b" aria-label="更换 B 图">
+      <canvas class="ic-thumb" width="80" height="66" aria-hidden="true" hidden></canvas>
+      <span class="ic-file-copy"><span class="ic-file-name">B · 选择图片</span><small hidden></small></span>
+      <span class="ic-replace" aria-hidden="true">更换</span>
+    </button>
+    <input data-file="a" type="file" accept="image/*" hidden>
+    <input data-file="b" type="file" accept="image/*" hidden>
+  </div>
+</section>
+
+<style>
+#codex-image-compare {
+  --panel: #181a21;
+  --field: #111218;
+  --line: #353842;
+  --text: #f0f1f5;
+  --subtext: #a7acba;
+  --accent: #a9a7ff;
+  color-scheme: dark;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#codex-image-compare *, #codex-image-compare *::before { box-sizing: border-box; }
+#codex-image-compare [hidden] { display: none; }
+#codex-image-compare button {
+  appearance: none;
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--subtext);
+  background: transparent;
+  white-space: nowrap;
+  font: inherit;
+}
+#codex-image-compare button:hover { background: #262932; color: var(--text); }
+#codex-image-compare button:disabled { opacity: .4; }
+#codex-image-compare button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#codex-image-compare button[aria-pressed="true"] { background: #303052; color: #e6e4ff; border-color: #535182; }
+#codex-image-compare button svg { width: 15px; height: 15px; flex-shrink: 0; }
+#codex-image-compare .ic-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  justify-self: start;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+}
+#codex-image-compare .ic-segment,
+#codex-image-compare .ic-zoom { display: flex; gap: 1px; align-items: center; }
+#codex-image-compare [data-mode="a"],
+#codex-image-compare [data-mode="b"],
+#codex-image-compare .ic-icon { min-width: 29px; padding-inline: 0; }
+#codex-image-compare .ic-icon { font-size: 18px; }
+#codex-image-compare .ic-percent { min-width: 39px; text-align: center; font-variant-numeric: tabular-nums; }
+#codex-image-compare .ic-rule { flex: none; height: 15px; width: 1px; margin-inline: 2px; background: var(--line); }
+#codex-image-compare .ic-view {
+  position: relative;
+  height: clamp(228px, 45vw, 410px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  touch-action: none;
+  user-select: none;
+  --cut: 50%;
+}
+#codex-image-compare .ic-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #101116 conic-gradient(#14161d 25%, #101116 0 50%, #14161d 0 75%, #101116 0) 0 0 / 18px 18px;
+}
+#codex-image-compare .ic-layer canvas { position: absolute; max-width: none; max-height: none; }
+#codex-image-compare [data-view="split"] { cursor: ew-resize; }
+#codex-image-compare [data-view="split"] .ic-layer-b { clip-path: inset(0 0 0 var(--cut)); }
+#codex-image-compare [data-view="a"] .ic-layer-b,
+#codex-image-compare [data-view="b"] .ic-layer-a,
+#codex-image-compare .ic-view:not([data-view="split"]) :is(.ic-divider, .ic-split-range) { display: none; }
+#codex-image-compare .ic-view[data-pannable="true"]:not([data-view="split"]) { cursor: grab; }
+#codex-image-compare .ic-view[data-panning="true"] { cursor: grabbing !important; }
+#codex-image-compare .ic-divider {
+  position: absolute;
+  inset: 0 auto 0 clamp(1px, var(--cut), calc(100% - 1px));
+  width: 2px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 0 7px #0009;
+  pointer-events: none;
+}
+#codex-image-compare .ic-grip {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #191b24;
+  color: #fff;
+  box-shadow: 0 2px 10px #0008;
+}
+#codex-image-compare .ic-grip { grid-template-columns: repeat(2, 6px); gap: 4px; justify-content: center; }
+#codex-image-compare .ic-grip::before, #codex-image-compare .ic-grip::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+#codex-image-compare .ic-grip::before { transform: rotate(-135deg); }
+#codex-image-compare .ic-split-range { position: absolute; width: 100%; height: 20px; top: 50%; margin: 0; pointer-events: none; opacity: 0; }
+#codex-image-compare .ic-split-range:focus-visible + .ic-divider .ic-grip { outline: 3px solid var(--accent); outline-offset: 2px; }
+#codex-image-compare .ic-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#codex-image-compare .ic-file { width: 100%; min-width: 0; justify-content: flex-start; padding: 3px 6px; gap: 6px; border-color: var(--line); text-align: left; }
+#codex-image-compare .ic-thumb { width: 28px; height: 23px; border-radius: 3px; }
+#codex-image-compare .ic-file-copy { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 6px; }
+#codex-image-compare .ic-file-name { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+#codex-image-compare small, #codex-image-compare .ic-status, #codex-image-compare .ic-error, #codex-image-compare .ic-replace { font-size: 12px; }
+#codex-image-compare .ic-status, #codex-image-compare .ic-error {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 5px 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--text);
+  text-align: center;
+  pointer-events: none;
+}
+#codex-image-compare .ic-error { inset: auto auto 6px 50%; transform: translateX(-50%); color: #ffb5b8; }
+@media (max-width: 480px) {
+  #codex-image-compare .ic-file-copy { display: grid; gap: 0; }
+  #codex-image-compare .ic-thumb { display: none; }
+}
+@media (pointer: coarse) {
+  #codex-image-compare button { min-height: 40px; }
+  #codex-image-compare .ic-toolbar button { min-width: 33px; }
+}
+@media (max-width: 330px) {
+  #codex-image-compare { padding: 4px; gap: 4px; }
+  #codex-image-compare .ic-toolbar button { min-width: 27px; padding-inline: 4px; font-size: 12px; }
+  #codex-image-compare .ic-percent { min-width: 31px; font-size: 12px; }
+}
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('codex-image-compare');
+  const view = root.querySelector('.ic-view');
+  const range = root.querySelector('.ic-split-range');
+  const percent = root.querySelector('.ic-percent');
+  const modes = [...root.querySelectorAll('[data-mode]')];
+  const zoomTools = [...root.querySelectorAll('[data-zoom]')];
+  const error = root.querySelector('.ic-error');
+  const status = root.querySelector('.ic-status');
+  const sources = ['a', 'b'].map((id) => {
+    const button = root.querySelector('[data-pick="' + id + '"]');
+    return {
+      id, button,
+      image: root.querySelector('[data-image="' + id + '"]'),
+      input: root.querySelector('[data-file="' + id + '"]'),
+      thumb: button.querySelector('.ic-thumb'),
+      name: button.querySelector('.ic-file-name'),
+      size: button.querySelector('small'),
+      width: 0, height: 0, revision: 0
+    };
+  });
+
+  const state = { mode: 'split', zoomMode: 'fit', scale: 1, x: 0, y: 0, cut: 0.5 };
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  let pointer = null;
+  let frame = 0;
+
+  function geometry() {
+    const width = view.clientWidth;
+    const height = view.clientHeight;
+    const imageWidth = Math.max(1, ...sources.map((source) => source.width));
+    const imageHeight = Math.max(1, ...sources.map((source) => source.height));
+    const fit = Math.min(width / imageWidth, height / imageHeight, 1);
+    return { width, height, imageWidth, imageHeight, fit, min: Math.min(0.1, fit) };
+  }
+
+  function render() {
+    frame = 0;
+    const { width, height, imageWidth, imageHeight, fit, min } = geometry();
+    if (!width || !height) return;
+
+    if (state.zoomMode === 'fit') state.scale = fit;
+    const maxX = Math.max(0, (imageWidth * state.scale - width) / 2);
+    const maxY = Math.max(0, (imageHeight * state.scale - height) / 2);
+    state.x = clamp(state.x, -maxX, maxX);
+    state.y = clamp(state.y, -maxY, maxY);
+
+    view.dataset.view = state.mode;
+    view.dataset.pannable = Boolean(maxX || maxY);
+    view.dataset.panning = pointer?.kind === 'pan';
+    view.style.setProperty('--cut', (state.cut * 100) + '%');
+    range.value = Math.round(state.cut * 100);
+    const label = Math.round(state.scale * 100) + '%';
+    const hasImage = sources.some((source) => source.width > 0);
+    const zoomLabel = hasImage ? label : '—';
+    if (percent.value !== zoomLabel) percent.value = zoomLabel;
+
+    for (const source of sources) {
+      const w = source.width * state.scale;
+      const h = source.height * state.scale;
+      source.image.style.width = w + 'px';
+      source.image.style.height = h + 'px';
+      source.image.style.left = ((width - w) / 2 + state.x) + 'px';
+      source.image.style.top = ((height - h) / 2 + state.y) + 'px';
+    }
+    for (const button of modes) {
+      button.setAttribute('aria-pressed', button.dataset.mode === state.mode);
+    }
+    for (const button of zoomTools) {
+      const action = button.dataset.zoom;
+      if (action === 'fit' || action === 'actual') {
+        button.setAttribute('aria-pressed', action === state.zoomMode);
+      }
+      if (action === 'out') button.disabled = state.scale <= min;
+      if (action === 'in') button.disabled = state.scale >= 8;
+    }
+  }
+
+  function scheduleRender() {
+    if (!frame) frame = requestAnimationFrame(render);
+  }
+
+  function setZoom(next, anchorX = 0, anchorY = 0) {
+    const { min } = geometry();
+    const scale = clamp(next, min, 8);
+    const factor = scale / state.scale;
+    state.x = anchorX + (state.x - anchorX) * factor;
+    state.y = anchorY + (state.y - anchorY) * factor;
+    state.scale = scale;
+    state.zoomMode = 'custom';
+    scheduleRender();
+  }
+
+  function fit() {
+    state.zoomMode = 'fit';
+    state.x = 0;
+    state.y = 0;
+    scheduleRender();
+  }
+
+  for (const button of modes) {
+    button.addEventListener('click', () => {
+      state.mode = button.dataset.mode;
+      scheduleRender();
+    });
+  }
+  for (const button of zoomTools) {
+    button.addEventListener('click', () => {
+      switch (button.dataset.zoom) {
+        case 'out': setZoom(state.scale / 1.25); break;
+        case 'in': setZoom(state.scale * 1.25); break;
+        case 'fit': fit(); break;
+        case 'actual':
+          setZoom(1);
+          state.zoomMode = 'actual';
+          break;
+      }
+    });
+  }
+
+  function setCut(clientX) {
+    const rect = view.getBoundingClientRect();
+    state.cut = clamp((clientX - rect.left - view.clientLeft) / view.clientWidth, 0, 1);
+    scheduleRender();
+  }
+
+  range.addEventListener('input', () => {
+    state.cut = Number(range.value) / 100;
+    scheduleRender();
+  });
+
+  view.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const rect = view.getBoundingClientRect();
+    const divider = rect.left + view.clientLeft + view.clientWidth * state.cut;
+    const mayPan = view.dataset.pannable === 'true';
+    const touchAtDivider = event.pointerType === 'touch' && Math.abs(event.clientX - divider) <= 22;
+    const split = state.mode === 'split' && (!mayPan || touchAtDivider);
+    if (!split && !mayPan) return;
+    pointer = { id: event.pointerId, kind: split ? 'split' : 'pan', x: event.clientX, y: event.clientY };
+    view.setPointerCapture(event.pointerId);
+    if (split) setCut(event.clientX);
+    scheduleRender();
+  });
+
+  view.addEventListener('pointermove', (event) => {
+    if (!event.isPrimary) return;
+    if (event.pointerType === 'mouse' && !event.buttons) endDrag(event);
+    if (pointer?.id === event.pointerId && pointer.kind === 'pan') {
+      state.x += event.clientX - pointer.x;
+      state.y += event.clientY - pointer.y;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      scheduleRender();
+      return;
+    }
+    if (state.mode === 'split' && (event.pointerType === 'mouse' || pointer?.id === event.pointerId)) {
+      setCut(event.clientX);
+    }
+  });
+
+  function endDrag(event) {
+    if (pointer?.id !== event.pointerId) return;
+    pointer = null;
+    scheduleRender();
+  }
+
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  view.addEventListener('lostpointercapture', (event) => {
+    if (!event.buttons) endDrag(event);
+  });
+
+  view.addEventListener('wheel', (event) => {
+    if (!event.deltaY || !sources.some((source) => source.width > 0)) return;
+
+    const viewRect = view.getBoundingClientRect();
+    const x = event.clientX - viewRect.left - view.clientLeft;
+    const y = event.clientY - viewRect.top - view.clientTop;
+    const rightOfSplit = x >= view.clientWidth * state.cut;
+    const source = sources[state.mode === 'b' || (state.mode === 'split' && rightOfSplit) ? 1 : 0];
+    if (!event.ctrlKey && !event.metaKey) {
+      const bounds = source.image.getBoundingClientRect();
+      const overImage = source.width > 0 && event.clientX >= bounds.left && event.clientX < bounds.right
+        && event.clientY >= bounds.top && event.clientY < bounds.bottom;
+      if (!overImage) return;
+    }
+
+    event.preventDefault();
+    let pixels = event.deltaY;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) pixels *= 16;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) pixels *= view.clientHeight;
+    const factor = Math.exp(-clamp(pixels, -160, 160) / 350);
+    setZoom(state.scale * factor, x - view.clientWidth / 2, y - view.clientHeight / 2);
+  }, { passive: false });
+
+  function updateStatus() {
+    const ready = sources.filter((source) => source.width > 0).length;
+    const loading = sources.some((source) => source.loading);
+    status.hidden = !loading && ready > 0;
+    status.textContent = loading ? '正在读取原图…' : '请选择两张图片';
+  }
+
+  async function applyImage(source, data, filename, revision) {
+    const bitmap = await createImageBitmap(data);
+    try {
+      if (revision !== source.revision) return;
+
+      source.loading = false;
+      source.width = bitmap.width;
+      source.height = bitmap.height;
+      source.image.width = bitmap.width;
+      source.image.height = bitmap.height;
+      source.image.getContext('2d').drawImage(bitmap, 0, 0);
+      source.image.hidden = false;
+      const thumbnail = source.thumb.getContext('2d');
+      const scale = Math.max(source.thumb.width / bitmap.width, source.thumb.height / bitmap.height);
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      thumbnail.clearRect(0, 0, source.thumb.width, source.thumb.height);
+      thumbnail.drawImage(bitmap, (source.thumb.width - width) / 2, (source.thumb.height - height) / 2, width, height);
+      source.thumb.hidden = false;
+      const displayName = /^codex-clipboard-[\da-f-]+\.png$/i.test(filename) ? '粘贴图片' : filename;
+      source.name.textContent = source.id.toUpperCase() + ' · ' + displayName;
+      source.size.textContent = source.width + ' × ' + source.height;
+      source.size.hidden = false;
+      updateStatus();
+      fit();
+    } finally {
+      bitmap.close();
+    }
+  }
+
+  function showReadError(source, revision) {
+    if (revision !== source.revision) return;
+    source.loading = false;
+    source.failure = true;
+    const failed = sources.filter((item) => item.failure).map((item) => item.id.toUpperCase());
+    error.textContent = failed.join('、') + ' 图读取失败。可以点「更换」重新选择图片。';
+    error.hidden = false;
+    updateStatus();
+  }
+
+  for (const source of sources) {
+    source.button.addEventListener('click', () => source.input.click());
+    source.input.addEventListener('change', () => {
+      const file = source.input.files[0];
+      source.input.value = '';
+      if (!file) return;
+      const revision = ++source.revision;
+      source.loading = false;
+      source.failure = false;
+      if (!sources.some((item) => item.failure)) error.hidden = true;
+      applyImage(source, file, file.name, revision).catch(() => showReadError(source, revision));
+    });
+  }
+
+  // MCP Apps exchanges JSON-RPC with its host. Codex also exposes a legacy
+  // window.openai bridge, used when a host sends its inputs via globals.
+  const pending = new Map();
+  const post = (fields) => parent.postMessage({ jsonrpc: '2.0', ...fields }, '*');
+  let nextId = 0;
+  let connected = false;
+  let sizeObserver;
+  const initId = ++nextId;
+
+  function requestTool(method, params) {
+    const id = ++nextId;
+    return new Promise((resolve, reject) => {
+      const deadline = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('Host request timed out'));
+      }, 5000);
+      pending.set(id, { resolve, reject, deadline });
+      post({ id, method, params });
+    });
+  }
+
+  async function readChunk(args) {
+    if (connected) {
+      try {
+        return await requestTool('tools/call', { name: 'read_image_chunk', arguments: args });
+      } catch (error) {
+        if (typeof window.openai?.callTool !== 'function') throw error;
+      }
+    }
+    if (typeof window.openai?.callTool !== 'function') throw new Error('No tool bridge');
+    return window.openai.callTool('read_image_chunk', args);
+  }
+
+  function toolOutput(result) {
+    return result?.structuredContent ?? result?.structured_content ?? result?.result?.structuredContent ?? result;
+  }
+
+  async function loadOriginal(source, path, revision) {
+    const parts = [];
+    let offset = 0;
+    let image;
+    do {
+      if (revision !== source.revision) return;
+      const args = image ? { path, offset, revision: image.revision } : { path, offset };
+      const result = toolOutput(await readChunk(args));
+      if (result?.status !== 'ready' || !result.image || typeof result.bytes !== 'string') throw new Error('Source unavailable');
+      image ??= result.image;
+      if (result.image.revision !== image.revision || !Number.isSafeInteger(result.nextOffset)) throw new Error('Image changed');
+      const bytes = Uint8Array.from(atob(result.bytes), (byte) => byte.charCodeAt(0));
+      if (!bytes.length || result.nextOffset !== offset + bytes.length || result.nextOffset > image.size) throw new Error('Invalid image chunk');
+      parts.push(bytes);
+      offset = result.nextOffset;
+    } while (offset < image.size);
+    await applyImage(source, new Blob(parts, { type: image.type }), image.name, revision);
+  }
+
+  function usePaths(paths) {
+    if (!paths || (!connected && typeof window.openai?.callTool !== 'function')) return;
+    for (const source of sources) {
+      const path = paths[source.id];
+      if (source.revision !== 0 || typeof path !== 'string') continue;
+      const revision = ++source.revision;
+      source.loading = true;
+      updateStatus();
+      loadOriginal(source, path, revision).catch(() => showReadError(source, revision));
+    }
+  }
+
+  function fromArguments(args) {
+    return args && { a: args.image_a_path, b: args.image_b_path };
+  }
+
+  let toolInput;
+  let toolResult;
+
+  function updateFromHost(globals = window.openai) {
+    toolInput = globals?.toolInput ?? toolInput;
+    toolResult = globals?.toolOutput ?? toolResult;
+    const available = toolOutput(toolResult);
+    usePaths(available?.paths ?? fromArguments(toolInput?.arguments ?? toolInput));
+  }
+
+  if (window.parent !== window) {
+    window.addEventListener('openai:set_globals', (event) => updateFromHost(event.detail?.globals));
+    window.addEventListener('message', ({ source, data }) => {
+      if (source !== window.parent || data?.jsonrpc !== '2.0') return;
+
+      if (data.id === initId && data.result && !connected) {
+        connected = true;
+        post({ method: 'ui/notifications/initialized' });
+        sizeObserver = new ResizeObserver(() => {
+          post({ method: 'ui/notifications/size-changed', params: { height: Math.ceil(root.getBoundingClientRect().height) } });
+        });
+        sizeObserver.observe(root);
+        updateFromHost();
+      } else if (pending.has(data.id) && !data.method) {
+        const { resolve, reject, deadline } = pending.get(data.id);
+        clearTimeout(deadline);
+        pending.delete(data.id);
+        if (data.error) reject(new Error(data.error.message));
+        else resolve(data.result);
+      } else if (data.method === 'ui/notifications/tool-input') {
+        toolInput = data.params?.arguments;
+        updateFromHost();
+      } else if (data.method === 'ui/notifications/tool-result') {
+        toolResult = data.params;
+        updateStatus();
+        updateFromHost();
+      } else if ((data.method === 'ui/resource-teardown' || data.method === 'ping') && data.id != null) {
+        if (data.method === 'ui/resource-teardown') sizeObserver?.disconnect();
+        post({ id: data.id, result: {} });
+      }
+    });
+    post({
+      id: initId,
+      method: 'ui/initialize',
+      params: {
+        protocolVersion: '2026-01-26',
+        appInfo: { name: '图像对比', version: '0.4.0' },
+        appCapabilities: {}
+      }
+    });
+    updateFromHost();
+  } else {
+    updateStatus();
+  }
+
+  new ResizeObserver(scheduleRender).observe(view);
+  render();
+})();
+</script>
+
+</body>
+</html>

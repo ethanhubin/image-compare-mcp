@@ -1,0 +1,234 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"image"
+	"image/png"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func fixturePNG(t *testing.T) []byte {
+	t.Helper()
+	var data bytes.Buffer
+	encoder := png.Encoder{CompressionLevel: png.NoCompression}
+	if err := encoder.Encode(&data, image.NewGray(image.Rect(0, 0, 800, 600))); err != nil {
+		t.Fatal(err)
+	}
+	return data.Bytes()
+}
+
+func writeImage(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMCPComparison(t *testing.T) {
+	root := t.TempDir()
+	a := filepath.Join(root, "图像 A.png")
+	b := filepath.Join(root, "Image B.png")
+	image := fixturePNG(t)
+	writeImage(t, a, image)
+	writeImage(t, b, image)
+
+	store, err := newImageStore(nil, []string{root}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.close()
+	service := server{images: store}
+
+	var outbound bytes.Buffer
+	messages := json.NewEncoder(&outbound)
+	send := func(id int, method string, params any) {
+		t.Helper()
+		if err := messages.Encode(object{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(1, "initialize", object{"protocolVersion": "2025-11-25"})
+	send(2, "tools/list", object{})
+	send(3, "tools/call", object{"name": compareTool, "arguments": object{"image_a_path": a, "image_b_path": b}})
+	send(4, "resources/read", object{"uri": viewURI})
+	send(5, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": 0}})
+	send(6, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": chunkBytes}})
+	send(7, "tools/call", object{"name": compareTool, "arguments": object{"image_a_path": a}})
+	send(8, "resources/read", object{"uri": "ui://image-compare/v4.html"})
+
+	var inbound bytes.Buffer
+	if err := service.serve(&outbound, &inbound); err != nil {
+		t.Fatal(err)
+	}
+	decoder := json.NewDecoder(&inbound)
+	read := func(id int, result any) {
+		t.Helper()
+		var reply struct {
+			ID     int             `json:"id"`
+			Result json.RawMessage `json:"result"`
+			Error  *rpcError       `json:"error"`
+		}
+		if err := decoder.Decode(&reply); err != nil {
+			t.Fatal(err)
+		}
+		if reply.ID != id || reply.Error != nil {
+			t.Fatalf("unexpected reply %d: %+v", id, reply.Error)
+		}
+		if err := json.Unmarshal(reply.Result, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var initialized struct {
+		ServerInfo struct{ Version string }
+	}
+	read(1, &initialized)
+	if initialized.ServerInfo.Version != version {
+		t.Fatal("wrong server version")
+	}
+	var catalog struct{ Tools []object }
+	read(2, &catalog)
+	if len(catalog.Tools) != 2 {
+		t.Fatal("expected two tools")
+	}
+	visible := catalog.Tools[0]["_meta"].(object)["ui"].(object)["resourceUri"]
+	private := catalog.Tools[1]["_meta"].(object)["ui"].(object)["visibility"].([]any)
+	if visible != viewURI || len(private) != 1 || private[0] != "app" {
+		t.Fatal("wrong UI metadata")
+	}
+
+	type compareResponse struct {
+		StructuredContent struct {
+			Ready   int
+			Paths   map[string]*string
+			Sources map[string]string
+		}
+	}
+	var pair compareResponse
+	read(3, &pair)
+	if pair.StructuredContent.Ready != 2 || *pair.StructuredContent.Paths["a"] != a || *pair.StructuredContent.Paths["b"] != b {
+		t.Fatalf("unexpected pair: %+v", pair)
+	}
+	type resourceResponse struct {
+		Contents []struct {
+			URI, MIMEType, Text string
+		}
+	}
+	var resource resourceResponse
+	read(4, &resource)
+	if len(resource.Contents) != 1 {
+		t.Fatal("missing embedded view")
+	}
+	view := resource.Contents[0]
+	if view.URI != viewURI || view.MIMEType != viewMIME || !strings.Contains(view.Text, "addEventListener('wheel'") || strings.Contains(view.Text, "ic-canvas-tag") {
+		t.Fatal("unexpected embedded view")
+	}
+
+	var received []byte
+	for _, id := range []int{5, 6} {
+		var payload struct{ StructuredContent imageChunk }
+		read(id, &payload)
+		chunk := payload.StructuredContent
+		received = append(received, chunk.Bytes...)
+		if chunk.Status != "ready" || chunk.NextOffset != int64(len(received)) || chunk.Image.Name != filepath.Base(a) {
+			t.Fatal("invalid image chunk")
+		}
+	}
+	if !bytes.Equal(received, image) {
+		t.Fatal("chunk assembly changed the original bytes")
+	}
+	var missing compareResponse
+	read(7, &missing)
+	if missing.StructuredContent.Ready != 1 || missing.StructuredContent.Paths["b"] != nil || missing.StructuredContent.Sources["b"] != "missing" {
+		t.Fatal("missing image fallback changed")
+	}
+	var legacy resourceResponse
+	read(8, &legacy)
+	if len(legacy.Contents) != 1 || legacy.Contents[0].Text != view.Text {
+		t.Fatal("legacy UI resource differs")
+	}
+}
+
+func TestImageSourcesAndRevision(t *testing.T) {
+	root := t.TempDir()
+	other := t.TempDir()
+	storage := t.TempDir()
+	store, err := newImageStore(nil, []string{root}, storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.close()
+
+	image := fixturePNG(t)
+	external := filepath.Join(other, "outside.png")
+	inside := filepath.Join(root, "inside.png")
+	writeImage(t, inside, image)
+	writeImage(t, external, image)
+	writeImage(t, filepath.Join(root, "not-an-image.png"), []byte("text file"))
+	writeImage(t, filepath.Join(root, "too-large.png"), make([]byte, maxImageBytes+1))
+
+	if got := store.inspect(external); got != "outside-local-roots" {
+		t.Errorf("external image: %s", got)
+	}
+	if got := store.inspect(filepath.Join(root, "not-an-image.png")); got != "unsupported-image-type" {
+		t.Errorf("invalid image: %s", got)
+	}
+	if got := store.inspect(filepath.Join(root, "too-large.png")); got != "over-transfer-limit" {
+		t.Errorf("oversize image: %s", got)
+	}
+	t.Run("symlink outside root", func(t *testing.T) {
+		link := filepath.Join(root, "link.png")
+		if err := os.Symlink(external, link); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		if got := store.inspect(link); got != "outside-local-roots" {
+			t.Errorf("symlink escaped root: %s", got)
+		}
+	})
+
+	digest := sha256.Sum256(image)
+	hash := hex.EncodeToString(digest[:])
+	if err := os.Mkdir(filepath.Join(storage, hash[:2]), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeImage(t, filepath.Join(storage, hash[:2], hash), image)
+	const invalid = "sha256:../inside.png"
+	if got := store.inspect(invalid); got != "invalid-attachment" {
+		t.Fatalf("invalid attachment accepted: %s", got)
+	}
+	if got := store.inspect("sha256:" + hash); got != "ready" {
+		t.Fatalf("DSH attachment: %s", got)
+	}
+
+	offset := int64(0)
+	first := store.readChunk(inside, &offset, nil)
+	if first.Status != "ready" {
+		t.Fatalf("failed to read first chunk: %s", first.Status)
+	}
+	changeTime := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(inside, changeTime, changeTime); err != nil {
+		t.Fatal(err)
+	}
+	second := store.readChunk(inside, &first.NextOffset, &first.Image.Revision)
+	if second.Status != "file-changed" {
+		t.Fatalf("mixed revisions: %s", second.Status)
+	}
+}
+
+func TestVersionFlag(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"--version"}, strings.NewReader(""), &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out.String()) != version {
+		t.Fatal("incorrect version output")
+	}
+}

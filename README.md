@@ -1,0 +1,61 @@
+# Image Compare MCP
+
+[简体中文](README.zh-CN.md) · [Downloads](https://github.com/ethanhubin/image-compare-mcp/releases/latest)
+
+An interactive A/B image viewer for MCP Apps hosts. Attach two images and ask “Compare these two images.” Move the split line over the images, toggle A/B, scroll over an image to zoom both layers, or drag to pan after zooming.
+
+The stdio server and viewer ship as one Go executable. Running it needs neither Node.js nor Go. The server reads images from the local filesystem and does not open a network listener.
+
+## Install in Codex
+
+Download and extract the archive for your OS and CPU from [GitHub Releases](https://github.com/ethanhubin/image-compare-mcp/releases/latest). On macOS, Apple Silicon uses `darwin-arm64` and Intel uses `darwin-amd64`. On Windows and Linux, most Intel and AMD systems use `amd64`.
+
+Register the executable by its **absolute path**. The desktop app can also register a local **STDIO** server named `image_compare` in its MCP server settings.
+
+**macOS or Linux**, after placing the executable at `~/.local/bin/image-compare-mcp`:
+
+```sh
+codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp"
+```
+
+**Windows PowerShell**, from the folder containing the extracted executable:
+
+```powershell
+$exe = (Resolve-Path .\image-compare-mcp.exe).Path
+codex mcp add image_compare -- "$exe"
+```
+
+Open a new local Codex chat, attach two images, and ask “Compare these two images.” The chat needs a host that renders MCP Apps to display the interactive viewer. With only one accessible image, use **更换** (Replace) to select the other image locally.
+
+### Read local files by path
+
+Pasted attachments normally use accessible temporary directories. To compare files in a specific project directory, add `--allow-root` to the launch command. Each argument grants read access under that explicit directory. The flag can be repeated.
+
+```sh
+codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp" --allow-root "$PWD"
+```
+
+Use this example from the specific project directory you mean to grant. Add permissions for the project instead of a broad directory. Automatic loading supports PNG, JPEG, WebP, and GIF up to 3 MiB per image. Larger images and files outside allowed directories can be selected in the viewer with **Replace**.
+
+### DeepSeek Harness and other MCP hosts
+
+Reuse the same executable as a local stdio server. For DeepSeek Harness attachment IDs such as `sha256:…`, add `--dsh-attachments` with the absolute path to its `attachments/v1/objects` directory. A typical local registry entry uses command `/absolute/path/to/image-compare-mcp` and arguments `["--dsh-attachments", "/absolute/path/to/.dsh/attachments/v1/objects"]`.
+
+DSH's MCP client can call the tool. To display the viewer inline and load the image chunks, the host must render MCP Apps and permit this app's `read_image_chunk` callback. The DSH attachment resolver is covered by automated tests. The DSH desktop UI integration has not been end-to-end tested.
+
+## Build and test
+
+Build from source with Go 1.24 or later:
+
+```sh
+go test ./...
+go build -trimpath -o image-compare-mcp .
+```
+
+The project has no third-party Go dependencies. The HTML viewer is embedded with `go:embed`. Run `./scripts/release.sh` on macOS or Linux to build the release archives and `SHA256SUMS` into `dist/`.
+
+The delivery test is to attach two images in a clean local Codex chat, ask for comparison, move the split line, switch A/B, and scroll to zoom. If you replace the server executable during a Codex session, reload the MCP connection and generate a new card. Existing cards can use an older UI resource.
+
+Optional `--diagnostics /absolute/path/to/events.jsonl` records local event status, image counts, chunk offsets, and release version. It records neither image bytes nor image paths.
+
+MIT licensed. See [LICENSE](LICENSE).
