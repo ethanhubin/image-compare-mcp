@@ -4,6 +4,10 @@
 
 在支持 MCP Apps 的聊天里附上两张图，说「对比这两张图」，就能打开交互对比器。移动鼠标查看分割效果，点击 A/B 切图，图片上滚轮同步缩放，放大后拖动平移。
 
+![分割线在优胜美地照片上来回滑动，显示同一张照片的黑白和彩色版本。](docs/images/split-comparison.gif)
+
+演示照片由 [Ted Wakabayashi 拍摄，已进入公有领域](https://commons.wikimedia.org/wiki/File:Tunnel_view,_Yosemite.jpg)。
+
 服务和网页打包在一个 Go 可执行文件里。使用机器无需安装 Node.js 或 Go。服务通过 stdio 通信，图片从本机读入，服务本身不开网络监听端口。
 
 ## 在 Codex 安装

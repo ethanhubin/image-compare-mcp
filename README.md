@@ -4,6 +4,10 @@
 
 An interactive A/B image viewer for MCP Apps hosts. Attach two images and ask “Compare these two images.” Move the split line over the images, toggle A/B, scroll over an image to zoom both layers, or drag to pan after zooming.
 
+![The split line sweeps across a Yosemite photo, revealing the black-and-white and color versions.](docs/images/split-comparison.gif)
+
+Demo photo by [Ted Wakabayashi, public domain](https://commons.wikimedia.org/wiki/File:Tunnel_view,_Yosemite.jpg).
+
 The stdio server and viewer ship as one Go executable. Running it needs neither Node.js nor Go. The server reads images from the local filesystem and does not open a network listener.
 
 ## Install in Codex
