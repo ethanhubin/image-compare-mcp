@@ -35,7 +35,7 @@ Pasted attachments normally use accessible temporary directories. To compare fil
 codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp" --allow-root "$PWD"
 ```
 
-Use this example from the specific project directory you mean to grant. Add permissions for the project instead of a broad directory. Automatic loading supports PNG, JPEG, WebP, and GIF up to 3 MiB per image. Larger images and files outside allowed directories can be selected in the viewer with **Replace**.
+Use this example from the specific project directory you mean to grant. Add permissions for the project instead of a broad directory. Automatic loading supports PNG, JPEG, WebP, and GIF. The server transfers original file bytes in chunks, and the viewer decodes the image at its original resolution. Use **Replace** to select files outside the configured directories.
 
 ### DeepSeek Harness and other MCP hosts
 

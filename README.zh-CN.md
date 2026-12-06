@@ -33,7 +33,7 @@ codex mcp add image_compare -- "$exe"
 codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp" --allow-root "$PWD"
 ```
 
-自动读图支持每张不超过 3 MiB 的 PNG、JPEG、WebP 和 GIF。大图或其他目录的图片可以通过对比器底部的「更换」手动选择。
+自动读图支持 PNG、JPEG、WebP 和 GIF。服务分块传输原始文件，画布按原分辨率解码。其他目录的图片可以通过对比器底部的「更换」手动选择。
 
 ### DeepSeek Harness 与其他 MCP 客户端
 

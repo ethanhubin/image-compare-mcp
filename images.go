@@ -11,7 +11,6 @@ import (
 	"strings"
 )
 
-const maxImageBytes = 3 * 1024 * 1024
 const chunkBytes = 384 * 1024
 
 type imageStore struct {
@@ -157,11 +156,6 @@ func (s *imageStore) open(source string) (*os.File, imageInfo, string) {
 		file.Close()
 		return nil, imageInfo{}, "file-changed"
 	}
-	if stat.Size() > maxImageBytes {
-		file.Close()
-		return nil, imageInfo{}, "over-transfer-limit"
-	}
-
 	header := make([]byte, 12)
 	n, err := file.ReadAt(header, 0)
 	if err != nil && err != io.EOF {

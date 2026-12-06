@@ -15,11 +15,11 @@ import (
 	"time"
 )
 
-func fixturePNG(t *testing.T) []byte {
+func fixturePNG(t *testing.T, width, height int) []byte {
 	t.Helper()
 	var data bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.NoCompression}
-	if err := encoder.Encode(&data, image.NewGray(image.Rect(0, 0, 800, 600))); err != nil {
+	if err := encoder.Encode(&data, image.NewGray(image.Rect(0, 0, width, height))); err != nil {
 		t.Fatal(err)
 	}
 	return data.Bytes()
@@ -36,7 +36,7 @@ func TestMCPComparison(t *testing.T) {
 	root := t.TempDir()
 	a := filepath.Join(root, "图像 A.png")
 	b := filepath.Join(root, "Image B.png")
-	image := fixturePNG(t)
+	image := fixturePNG(t, 800, 600)
 	writeImage(t, a, image)
 	writeImage(t, b, image)
 
@@ -167,22 +167,18 @@ func TestImageSourcesAndRevision(t *testing.T) {
 	}
 	defer store.close()
 
-	image := fixturePNG(t)
+	image := fixturePNG(t, 800, 600)
 	external := filepath.Join(other, "outside.png")
 	inside := filepath.Join(root, "inside.png")
 	writeImage(t, inside, image)
 	writeImage(t, external, image)
 	writeImage(t, filepath.Join(root, "not-an-image.png"), []byte("text file"))
-	writeImage(t, filepath.Join(root, "too-large.png"), make([]byte, maxImageBytes+1))
 
 	if got := store.inspect(external); got != "outside-local-roots" {
 		t.Errorf("external image: %s", got)
 	}
 	if got := store.inspect(filepath.Join(root, "not-an-image.png")); got != "unsupported-image-type" {
 		t.Errorf("invalid image: %s", got)
-	}
-	if got := store.inspect(filepath.Join(root, "too-large.png")); got != "over-transfer-limit" {
-		t.Errorf("oversize image: %s", got)
 	}
 	t.Run("symlink outside root", func(t *testing.T) {
 		link := filepath.Join(root, "link.png")
@@ -220,6 +216,40 @@ func TestImageSourcesAndRevision(t *testing.T) {
 	second := store.readChunk(inside, &first.NextOffset, &first.Image.Revision)
 	if second.Status != "file-changed" {
 		t.Fatalf("mixed revisions: %s", second.Status)
+	}
+}
+
+func TestLargeImageRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	store, err := newImageStore(nil, []string{root}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.close()
+
+	want := fixturePNG(t, 2048, 2048)
+	if len(want) <= 3*1024*1024 {
+		t.Fatal("test image must exceed the former 3 MiB limit")
+	}
+	path := filepath.Join(root, "large.png")
+	writeImage(t, path, want)
+	if got := store.inspect(path); got != "ready" {
+		t.Fatalf("large image rejected: %s", got)
+	}
+
+	var offset int64
+	var revision *string
+	for offset < int64(len(want)) {
+		chunk := store.readChunk(path, &offset, revision)
+		if chunk.Status != "ready" || len(chunk.Bytes) == 0 || len(chunk.Bytes) > chunkBytes ||
+			chunk.NextOffset != offset+int64(len(chunk.Bytes)) || chunk.NextOffset > int64(len(want)) {
+			t.Fatalf("invalid chunk at byte %d: %s", offset, chunk.Status)
+		}
+		if !bytes.Equal(chunk.Bytes, want[offset:chunk.NextOffset]) {
+			t.Fatalf("chunk at byte %d changed the original bytes", offset)
+		}
+		revision = &chunk.Image.Revision
+		offset = chunk.NextOffset
 	}
 }
 

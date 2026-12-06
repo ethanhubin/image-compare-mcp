@@ -64,11 +64,11 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 6px;
+  gap: 0;
+  padding: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  overflow: hidden;
   color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -83,7 +83,7 @@
   gap: 4px;
   padding: 3px 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--subtext);
   background: transparent;
   white-space: nowrap;
@@ -91,18 +91,14 @@
 }
 #codex-image-compare button:hover { background: #262932; color: var(--text); }
 #codex-image-compare button:disabled { opacity: .4; }
-#codex-image-compare button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#codex-image-compare button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #codex-image-compare button[aria-pressed="true"] { background: #303052; color: #e6e4ff; border-color: #535182; }
 #codex-image-compare button svg { width: 15px; height: 15px; flex-shrink: 0; }
 #codex-image-compare .ic-toolbar {
   display: flex;
   align-items: center;
   gap: 2px;
-  justify-self: start;
-  max-width: 100%;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border-bottom: 1px solid var(--line);
   background: var(--field);
 }
 #codex-image-compare .ic-segment,
@@ -118,8 +114,6 @@
   height: clamp(228px, 45vw, 410px);
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid var(--line);
-  border-radius: 7px;
   background: var(--field);
   touch-action: none;
   user-select: none;
@@ -175,9 +169,10 @@
 #codex-image-compare .ic-grip::before { transform: rotate(-135deg); }
 #codex-image-compare .ic-split-range { position: absolute; width: 100%; height: 20px; top: 50%; margin: 0; pointer-events: none; opacity: 0; }
 #codex-image-compare .ic-split-range:focus-visible + .ic-divider .ic-grip { outline: 3px solid var(--accent); outline-offset: 2px; }
-#codex-image-compare .ic-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-#codex-image-compare .ic-file { width: 100%; min-width: 0; justify-content: flex-start; padding: 3px 6px; gap: 6px; border-color: var(--line); text-align: left; }
-#codex-image-compare .ic-thumb { width: 28px; height: 23px; border-radius: 3px; }
+#codex-image-compare .ic-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+#codex-image-compare .ic-file { width: 100%; min-width: 0; justify-content: flex-start; padding: 0 4px; gap: 4px; border: 0; border-radius: 0; text-align: left; }
+#codex-image-compare .ic-file + .ic-file { border-left: 1px solid var(--line); }
+#codex-image-compare .ic-thumb { width: 28px; height: 23px; }
 #codex-image-compare .ic-file-copy { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 6px; }
 #codex-image-compare .ic-file-name { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 #codex-image-compare small, #codex-image-compare .ic-status, #codex-image-compare .ic-error, #codex-image-compare .ic-replace { font-size: 12px; }
@@ -189,7 +184,6 @@
   margin: 0;
   padding: 5px 8px;
   transform: translate(-50%, -50%);
-  border-radius: 5px;
   background: var(--field);
   color: var(--text);
   text-align: center;
@@ -205,7 +199,6 @@
   #codex-image-compare .ic-toolbar button { min-width: 33px; }
 }
 @media (max-width: 330px) {
-  #codex-image-compare { padding: 4px; gap: 4px; }
   #codex-image-compare .ic-toolbar button { min-width: 27px; padding-inline: 4px; font-size: 12px; }
   #codex-image-compare .ic-percent { min-width: 31px; font-size: 12px; }
 }
@@ -587,7 +580,7 @@
       method: 'ui/initialize',
       params: {
         protocolVersion: '2026-01-26',
-        appInfo: { name: '图像对比', version: '0.4.0' },
+        appInfo: { name: '图像对比', version: '0.4.3' },
         appCapabilities: {}
       }
     });
