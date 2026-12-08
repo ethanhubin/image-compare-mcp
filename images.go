@@ -83,22 +83,30 @@ func (s *imageStore) close() {
 	}
 }
 
+func attachmentObjectPath(hash string) (string, bool) {
+	if len(hash) != 64 {
+		return "", false
+	}
+	if _, err := hex.DecodeString(hash); err != nil {
+		return "", false
+	}
+	hash = strings.ToLower(hash)
+	return filepath.Join(hash[:2], hash), true
+}
+
 func (s *imageStore) resolve(source string) (*os.Root, string, string, string) {
 	if source == "" {
 		return nil, "", "", "missing"
 	}
 	if hash, ok := strings.CutPrefix(source, "sha256:"); ok {
-		if len(hash) != 64 {
-			return nil, "", "", "invalid-attachment"
-		}
-		if _, err := hex.DecodeString(hash); err != nil {
+		path, valid := attachmentObjectPath(hash)
+		if !valid {
 			return nil, "", "", "invalid-attachment"
 		}
 		if s.dsh == nil {
 			return nil, "", "", "attachment-storage-unconfigured"
 		}
-		hash = strings.ToLower(hash)
-		return s.dsh, filepath.Join(hash[:2], hash), "attachment", "ready"
+		return s.dsh, path, "attachment", "ready"
 	}
 	if !filepath.IsAbs(source) {
 		return nil, "", "", "invalid-path"
@@ -111,6 +119,13 @@ func (s *imageStore) resolve(source string) (*os.Root, string, string, string) {
 		path, err := filepath.Rel(root.Name(), resolved)
 		if err == nil && filepath.IsLocal(path) {
 			return root, path, filepath.Base(source), "ready"
+		}
+	}
+	if s.dsh != nil {
+		relative, err := filepath.Rel(s.dsh.Name(), resolved)
+		expected, valid := attachmentObjectPath(filepath.Base(relative))
+		if err == nil && valid && relative == expected {
+			return s.dsh, relative, "attachment", "ready"
 		}
 	}
 	return nil, "", "", "outside-local-roots"

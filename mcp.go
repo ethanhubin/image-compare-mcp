@@ -11,7 +11,7 @@ import (
 
 const compareTool = "compare_images"
 const readTool = "read_image_chunk"
-const viewURI = "ui://image-compare/v8.html"
+const viewURI = "ui://image-compare/v11.html"
 const viewMIME = "text/html;profile=mcp-app"
 
 //go:embed view.html
@@ -187,7 +187,7 @@ func (s server) handle(method string, params json.RawMessage) (any, *rpcError) {
 			return nil, invalidParams
 		}
 		switch p.URI {
-		case viewURI, "ui://image-compare/view.html", "ui://image-compare/v2.html", "ui://image-compare/v3.html", "ui://image-compare/v4.html", "ui://image-compare/v5.html", "ui://image-compare/v6.html", "ui://image-compare/v7.html":
+		case viewURI, "ui://image-compare/view.html", "ui://image-compare/v2.html", "ui://image-compare/v3.html", "ui://image-compare/v4.html", "ui://image-compare/v5.html", "ui://image-compare/v6.html", "ui://image-compare/v7.html", "ui://image-compare/v8.html", "ui://image-compare/v9.html", "ui://image-compare/v10.html":
 		default:
 			return nil, &rpcError{-32002, "Resource not found"}
 		}

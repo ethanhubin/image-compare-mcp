@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>图像对比</title>
-<style>body { margin: 0; }</style>
+<style>
+/* Match the embedding page's color scheme so the iframe background stays transparent. */
+:root { color-scheme: light dark; }
+body { margin: 0; }
+</style>
 </head>
 <body>
 <section id="codex-image-compare" aria-label="图像对比">
@@ -73,9 +77,13 @@
   --text: #f0f1f5;
   --subtext: #a7acba;
   --accent: #a9a7ff;
+  --min-canvas-width: 320px;
+  --min-canvas-height: 228px;
+  --max-canvas-height: 640px;
   color-scheme: dark;
   container-type: inline-size;
   box-sizing: border-box;
+  margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -85,6 +93,13 @@
   overflow: hidden;
   color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#codex-image-compare[data-sized] {
+  /* Include the card's two 1px borders when sizing its content area. */
+  width: clamp(min(100%, var(--min-canvas-width) + 2px), calc(var(--max-canvas-height) * var(--image-aspect) + 2px), 100%);
+}
+#codex-image-compare[data-sized] .ic-view {
+  height: clamp(var(--min-canvas-height), calc(100cqw / var(--image-aspect)), var(--max-canvas-height));
 }
 #codex-image-compare *, #codex-image-compare *::before { box-sizing: border-box; }
 #codex-image-compare [hidden] { display: none; }
@@ -223,7 +238,7 @@
   #codex-image-compare .ic-toolbar[data-batch="true"] .ic-icon { font-size: 17px; }
   #codex-image-compare .ic-toolbar[data-batch="true"] :is(.ic-percent, .ic-group-count) { min-width: 29px; font-size: 12px; }
 }
-@media (max-width: 480px) {
+@container (max-width: 480px) {
   #codex-image-compare .ic-file-copy { display: grid; gap: 0; }
   #codex-image-compare .ic-thumb { display: none; }
 }
@@ -279,22 +294,35 @@
   let pointer = null;
   let frame = 0;
 
-  function geometry() {
+  function imageBounds() {
+    return {
+      imageWidth: Math.max(1, ...sources.map((source) => source.width)),
+      imageHeight: Math.max(1, ...sources.map((source) => source.height))
+    };
+  }
+
+  function geometry({ imageWidth, imageHeight } = imageBounds()) {
     const width = view.clientWidth;
     const height = view.clientHeight;
-    const imageWidth = Math.max(1, ...sources.map((source) => source.width));
-    const imageHeight = Math.max(1, ...sources.map((source) => source.height));
     const fit = Math.min(width / imageWidth, height / imageHeight, 1);
     return { width, height, imageWidth, imageHeight, fit, min: Math.min(0.1, fit) };
   }
 
   function render() {
     frame = 0;
-    const { width, height, imageWidth, imageHeight, fit, min } = geometry();
-    if (!width || !height) return;
-
     const hasImage = sources.some((source) => source.width > 0);
     const loading = sources.some((source) => source.loading);
+    const bounds = imageBounds();
+    if (!loading) {
+      root.toggleAttribute('data-sized', hasImage);
+      if (hasImage) {
+        const aspect = String(bounds.imageWidth / bounds.imageHeight);
+        if (root.style.getPropertyValue('--image-aspect') !== aspect) root.style.setProperty('--image-aspect', aspect);
+      }
+    }
+    const { width, height, imageWidth, imageHeight, fit, min } = geometry(bounds);
+    if (!width || !height) return;
+
     const scale = state.zoomMode === 'fit' ? fit : state.scale;
     const maxX = Math.max(0, (imageWidth * scale - width) / 2);
     const maxY = Math.max(0, (imageHeight * scale - height) / 2);
@@ -736,7 +764,7 @@
       method: 'ui/initialize',
       params: {
         protocolVersion: '2026-01-26',
-        appInfo: { name: '图像对比', version: '0.5.0' },
+        appInfo: { name: '图像对比', version: '0.5.3' },
         appCapabilities: {}
       }
     });

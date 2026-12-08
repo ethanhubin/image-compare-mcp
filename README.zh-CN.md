@@ -47,14 +47,47 @@ codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp" --allow-root
 
 自动读图支持 PNG、JPEG、WebP 和 GIF。服务分块传输原始文件，画布按原分辨率解码。其他目录的图片可以通过对比器底部的「更换」手动选择。
 
-### DeepSeek Harness 与其他 MCP 客户端
+## 在 DeepSeek Harness 桌面版安装
 
-可以注册同一个本地 stdio 可执行文件。使用 DSH 粘贴附件时，配置：
+已在 macOS 上用 DSH `0.2.3-alpha.4` 和 [dsh-mcp-apps 0.3.1](https://github.com/katticot/dsh-mcp-apps) 实测。发布包里的 `integrations/dsh` 是排版插件。它把对比卡片放到聊天正文里，折叠「已调用工具」后仍能看到完整画布。
 
-- **命令**：`/实际路径/image-compare-mcp`
-- **参数**：`["--dsh-attachments", "/实际路径/.dsh/attachments/v1/objects"]`
+1. 下载并解压对应平台的发布包，保存在固定目录。先打开一次 DSH 桌面版初始化配置。如终端还没有 `dsh` 命令，在应用菜单里注册，再退出桌面版。
+2. 在解压目录打开终端，安装 MCP Apps 渲染插件和排版插件。
 
-这样可以读取 `sha256:…` 附件引用。要在 DSH 聊天里打开画布，还需支持 MCP Apps 的客户端或渲染插件，并允许这个应用调用 `read_image_chunk` 来读图。附件解析已通过自动化测试，DSH 桌面端内嵌界面待实测。
+   **macOS 或 Linux**
+
+   ```sh
+   dsh plugin --profile desktop add dsh-mcp-apps@0.3.1
+   dsh plugin --profile desktop add "$(pwd)/integrations/dsh"
+   ```
+
+   **Windows PowerShell**
+
+   ```powershell
+   dsh plugin --profile desktop add dsh-mcp-apps@0.3.1
+   dsh plugin --profile desktop add (Resolve-Path .\integrations\dsh).Path
+   ```
+
+3. 把下面的配置加入 `~/.dsh/profiles/desktop/cordis.patch.yml`。如果已有 `id: mcp-apps`，把 `image_compare` 加到现有的 `config.servers`。将命令和附件目录换成实际的绝对路径。Windows 的默认目录是 `%USERPROFILE%\.dsh`，可执行文件名为 `image-compare-mcp.exe`。
+
+   ```yaml
+   - id: mcp-apps
+     config:
+       servers:
+         image_compare:
+           transport: stdio
+           command: '/实际路径/image-compare-mcp'
+           args:
+             - --dsh-attachments
+             - '/实际路径/.dsh/attachments/v1/objects'
+           allowAppToolCalls: allow
+           allowAppMessages: deny
+           elicitation: deny
+   ```
+
+4. 重新打开 DSH，在「插件 → MCP Servers」确认有 `image_compare`。新建会话，贴两张图并发送「对比这两张图」。
+
+`--dsh-attachments` 同时支持 `sha256:…` 附件引用和对象目录内的附件绝对路径。要直接对比 ComfyUI 输出到项目目录的图片，在 `args` 里再加 `--allow-root` 和对应目录的绝对路径。`allowAppToolCalls` 允许对比器分块加载原图。
 
 ## 构建与诊断
 

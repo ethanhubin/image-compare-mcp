@@ -49,11 +49,47 @@ codex mcp add image_compare -- "$HOME/.local/bin/image-compare-mcp" --allow-root
 
 Use this example from the specific project directory you mean to grant. Add permissions for the project instead of a broad directory. Automatic loading supports PNG, JPEG, WebP, and GIF. The server transfers original file bytes in chunks, and the viewer decodes the image at its original resolution. Use **Replace** to select files outside the configured directories.
 
-### DeepSeek Harness and other MCP hosts
+## Install in DeepSeek Harness Desktop
 
-Reuse the same executable as a local stdio server. For DeepSeek Harness attachment IDs such as `sha256:…`, add `--dsh-attachments` with the absolute path to its `attachments/v1/objects` directory. A typical local registry entry uses command `/absolute/path/to/image-compare-mcp` and arguments `["--dsh-attachments", "/absolute/path/to/.dsh/attachments/v1/objects"]`.
+Tested on macOS with DSH `0.2.3-alpha.4` and [dsh-mcp-apps 0.3.1](https://github.com/katticot/dsh-mcp-apps). The release archive includes the layout plugin in `integrations/dsh`. It puts compare cards in the chat transcript below the work details, so the whole canvas stays visible when the tool log is collapsed.
 
-DSH's MCP client can call the tool. To display the viewer inline and load the image chunks, the host must render MCP Apps and permit this app's `read_image_chunk` callback. The DSH attachment resolver is covered by automated tests. The DSH desktop UI integration has not been end-to-end tested.
+1. Download and extract the archive for your platform into a permanent directory. Open DSH Desktop once to initialize its profile. If needed, enable the `dsh` command from the app menu, then quit Desktop.
+2. Open a terminal in the extracted directory and install the MCP Apps renderer and the layout plugin.
+
+   **macOS or Linux**
+
+   ```sh
+   dsh plugin --profile desktop add dsh-mcp-apps@0.3.1
+   dsh plugin --profile desktop add "$(pwd)/integrations/dsh"
+   ```
+
+   **Windows PowerShell**
+
+   ```powershell
+   dsh plugin --profile desktop add dsh-mcp-apps@0.3.1
+   dsh plugin --profile desktop add (Resolve-Path .\integrations\dsh).Path
+   ```
+
+3. Add this entry to `~/.dsh/profiles/desktop/cordis.patch.yml`. If the file already has an `id: mcp-apps` entry, add `image_compare` under its existing `config.servers` map. Use absolute paths for your executable and DSH attachment store. On Windows, the default profile is under `%USERPROFILE%\.dsh` and the executable is `image-compare-mcp.exe`.
+
+   ```yaml
+   - id: mcp-apps
+     config:
+       servers:
+         image_compare:
+           transport: stdio
+           command: '/absolute/path/to/image-compare-mcp'
+           args:
+             - --dsh-attachments
+             - '/absolute/path/to/.dsh/attachments/v1/objects'
+           allowAppToolCalls: allow
+           allowAppMessages: deny
+           elicitation: deny
+   ```
+
+4. Reopen DSH and check that `image_compare` appears under **Plugins → MCP Servers**. Attach two images in a new chat and ask “Compare these two images.”
+
+`--dsh-attachments` accepts both `sha256:…` attachment IDs and absolute paths to objects in that store. For images generated into a separate project folder, also add `--allow-root` and the absolute folder path to `args`. The per-server `allowAppToolCalls` setting lets the viewer read original image chunks.
 
 ## Build and test
 

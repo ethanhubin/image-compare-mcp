@@ -24,6 +24,8 @@ for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 
   cp README.md README.zh-CN.md LICENSE "$package/"
   mkdir -p "$package/docs/images"
   cp docs/images/split-comparison.gif "$package/docs/images/"
+  mkdir -p "$package/integrations/dsh"
+  cp integrations/dsh/{package.json,cordis.patch.yml,host.js,client.js} "$package/integrations/dsh/"
   if [[ "$os" == "windows" ]]; then
     asset="$name.zip"
     (cd "$stage" && zip -q -r -X "$asset" "$name")

@@ -62,7 +62,7 @@ func TestMCPComparison(t *testing.T) {
 	send(5, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": 0}})
 	send(6, "tools/call", object{"name": readTool, "arguments": object{"path": a, "offset": chunkBytes}})
 	send(7, "tools/call", object{"name": compareTool, "arguments": object{"image_a_path": a}})
-	send(8, "resources/read", object{"uri": "ui://image-compare/v7.html"})
+	send(8, "resources/read", object{"uri": "ui://image-compare/v10.html"})
 	send(9, "tools/call", object{"name": compareTool, "arguments": object{"pairs": []object{
 		{"image_a_path": a, "image_b_path": b},
 		{"image_a_path": b, "image_b_path": filepath.Join(root, "unavailable.png")},
@@ -240,7 +240,8 @@ func TestImageSourcesAndRevision(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(storage, hash[:2]), 0700); err != nil {
 		t.Fatal(err)
 	}
-	writeImage(t, filepath.Join(storage, hash[:2], hash), image)
+	attachment := filepath.Join(storage, hash[:2], hash)
+	writeImage(t, attachment, image)
 	const invalid = "sha256:../inside.png"
 	if got := store.inspect(invalid); got != "invalid-attachment" {
 		t.Fatalf("invalid attachment accepted: %s", got)
@@ -248,8 +249,20 @@ func TestImageSourcesAndRevision(t *testing.T) {
 	if got := store.inspect("sha256:" + hash); got != "ready" {
 		t.Fatalf("DSH attachment: %s", got)
 	}
+	if got := store.inspect(attachment); got != "ready" {
+		t.Fatalf("DSH absolute object path: %s", got)
+	}
+	misplaced := filepath.Join(storage, hash)
+	writeImage(t, misplaced, image)
+	if got := store.inspect(misplaced); got != "outside-local-roots" {
+		t.Fatalf("unexpected access to a file outside the DSH object layout: %s", got)
+	}
 
 	offset := int64(0)
+	attachmentChunk := store.readChunk(attachment, &offset, nil)
+	if attachmentChunk.Status != "ready" || !bytes.Equal(attachmentChunk.Bytes, image[:chunkBytes]) {
+		t.Fatalf("DSH absolute object path returned an invalid image chunk: %s", attachmentChunk.Status)
+	}
 	first := store.readChunk(inside, &offset, nil)
 	if first.Status != "ready" {
 		t.Fatalf("failed to read first chunk: %s", first.Status)

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 )
 
-const version = "0.5.0"
+const version = "0.5.3"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
@@ -27,7 +27,7 @@ func run(args []string, in io.Reader, out, stderr io.Writer) error {
 		allowed = append(allowed, path)
 		return nil
 	})
-	dshPath := flags.String("dsh-attachments", "", "Absolute path to DSH attachments/v1/objects for sha256: references")
+	dshPath := flags.String("dsh-attachments", "", "Absolute path to DSH attachments/v1/objects for attachment IDs and object paths")
 	diagnostics := flags.String("diagnostics", "", "Append local MCP event metadata to this file")
 	showVersion := flags.Bool("version", false, "Print the version and exit")
 	if err := flags.Parse(args); err != nil {

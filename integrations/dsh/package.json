@@ -1,0 +1,19 @@
+{
+  "name": "dsh-image-compare-layout",
+  "version": "0.1.0",
+  "description": "Show Image Compare cards directly in the DeepSeek Harness transcript",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-chat"],
+      "platform": "web"
+    }
+  }
+}
